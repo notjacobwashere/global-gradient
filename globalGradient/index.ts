@@ -62,6 +62,13 @@ export default definePlugin({
             },
         },
         {
+            find: "data-username-has-gradient",
+            replacement: {
+                match: /(\{nick:\i,colorString:\i,colorStrings:(\i),colorRoleName:\i,displayNameStyles:\i\}=\i.{0,650}?)(\i&&\(0,\i\.\i\)\(\i\))(?=,\i=\i&&\i,\i=\i\?\.isPrivate\(\))/,
+                replace: "$1($3||$self.hasLocalStyle($2))",
+            },
+        },
+        {
             find: /roleColors:\i\?\{primaryColor:\i\.colors\?\.primary_color,secondaryColor:/,
             replacement: {
                 match: /roleColors:(\i\?\{primaryColor:(\i)\.colors\?\.primary_color,secondaryColor:\2\.colors\?\.secondary_color,tertiaryColor:\2\.colors\?\.tertiary_color\}:null)/,
@@ -102,7 +109,11 @@ export default definePlugin({
     visibleColors(original: ColorStrings | null, colors: ColorStrings | null | undefined, subject: unknown) {
         // The user hook passes a user ID. Role components pass the role object.
         if (typeof subject === "string" && this.isSelf(subject)) return holographic;
-        return colors && generatedColors.has(colors) ? colors : original;
+        return this.hasLocalStyle(colors) ? colors : original;
+    },
+
+    hasLocalStyle(colors: ColorStrings | null | undefined): colors is ColorStrings {
+        return colors != null && (colors === holographic || generatedColors.has(colors));
     },
 
     mentionColors<T>(original: T, colors?: ColorStrings | null) {
@@ -125,7 +136,7 @@ export default definePlugin({
 
     styleAuthor<T extends { colorString: string | null; colorStrings: ColorStrings | null; }>(userId: string | undefined, author: T): T {
         return this.isSelf(userId)
-            ? { ...author, colorString: holographic.primaryColor, colorStrings: holographic }
+            ? { ...author, colorString: holographic.primaryColor, colorStrings: holographic, displayNameStyles: null }
             : author;
     },
 });
