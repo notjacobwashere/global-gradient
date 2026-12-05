@@ -6,6 +6,8 @@
 
 import { definePluginSettings } from "@api/Settings";
 import definePlugin, { OptionType } from "@utils/types";
+import { DisplayNameStyles } from "@vencord/discord-types";
+import { findByCodeLazy } from "@webpack";
 import { AccessibilityStore, GuildMemberStore, UserStore, useStateFromStores } from "@webpack/common";
 
 type ColorStrings = {
@@ -21,6 +23,9 @@ const holographic = {
 };
 
 const generatedColors = new WeakSet<ColorStrings>();
+const useDisplayNameFont = findByCodeLazy<(props: { displayNameStyles?: DisplayNameStyles | null; }) => string>(
+    'location:"useDisplayNameStylesFont"',
+);
 const settings = definePluginSettings({
     gradientUserMentions: {
         type: OptionType.BOOLEAN,
@@ -88,12 +93,12 @@ export default definePlugin({
             group: true,
             replacement: [
                 {
-                    match: /(userId:(\i),channelId:\i,parsedUserId:\i.{0,650}?,(\i)=null!=\i\?\i\.getGuildId\(\):null,)/,
-                    replace: "$1globalGradientMentionColors=$self.useUserMentionColors($3,$2),",
+                    match: /(\{className:(\i),userId:(\i),channelId:\i,parsedUserId:\i.{0,650}?,(\i)=null!=\i\?\i\.getGuildId\(\):null,)/,
+                    replace: "$1globalGradientMentionStyle=$self.useUserMentionStyle($4,$3,$2),",
                 },
                 {
                     match: /(\{ref:\i,className:\i,onContextMenu:\i,\.\.\.\i,)(?=children:)/,
-                    replace: "$1roleColors:globalGradientMentionColors,",
+                    replace: "$1...globalGradientMentionStyle,",
                 },
             ],
         },
@@ -104,7 +109,7 @@ export default definePlugin({
             replacement: [
                 {
                     match: /(\{id:(\i),name:\i,targetRef:\i,popoutProps:\i,onContextMenu:\i)(\}=\i;return\(0,\i\.jsx\)\(\i\.\i,\{ref:\i,\.\.\.\i,)/,
-                    replace: "$1,guildId$3roleColors:$self.useUserMentionColors(guildId,$2),",
+                    replace: "$1,guildId$3...$self.useUserMentionStyle(guildId,$2),",
                 },
                 {
                     match: /(\{id:(\i),guildId:(\i),channelId:\i\}=\i[^;]{0,850}?targetRef:\i,popoutProps:\i,onContextMenu:\i)(\}\),\[)(?=\2,)/,
@@ -196,16 +201,19 @@ export default definePlugin({
         return this.isSelf(userId) ? holographic : colors;
     },
 
-    useUserMentionColors(guildId: string | null | undefined, userId: string) {
-        return useStateFromStores([AccessibilityStore, GuildMemberStore, UserStore], () => {
-            if (AccessibilityStore.roleStyle !== "username") return null;
+    useUserMentionStyle(guildId: string | null | undefined, userId: string, className?: string) {
+        const member = useStateFromStores([GuildMemberStore], () => guildId ? GuildMemberStore.getMember(guildId, userId) : undefined, [guildId, userId]);
+        const user = useStateFromStores([UserStore], () => UserStore.getUser(userId), [userId]);
+        const roleStyle = useStateFromStores([AccessibilityStore], () => AccessibilityStore.roleStyle);
+        const font = useDisplayNameFont({ displayNameStyles: member?.displayNameStyles ?? user?.displayNameStyles });
+        const colors = this.userColors(member?.colorStrings, userId);
+        if (roleStyle !== "username" || !colors?.primaryColor || !colors.secondaryColor) return undefined;
 
-            const colors = this.userColors(
-                guildId ? GuildMemberStore.getMember(guildId, userId)?.colorStrings : undefined,
-                userId,
-            );
-            return colors?.primaryColor && colors.secondaryColor ? colors : null;
-        }, [guildId, userId]);
+        return {
+            roleColors: colors,
+            color: parseInt(colors.primaryColor.slice(1), 16),
+            className: [className, font].filter(Boolean).join(" "),
+        };
     },
 
     mentionColors<T>(original: T, colors?: ColorStrings | null) {
