@@ -209,11 +209,13 @@ export default definePlugin({
         const colors = this.userColors(member?.colorStrings, userId);
         if (roleStyle !== "username" || !colors?.primaryColor || !colors.secondaryColor) return undefined;
 
-        return {
+        const style = {
             roleColors: colors,
-            color: parseInt(colors.primaryColor.slice(1), 16),
             className: [className, font].filter(Boolean).join(" "),
         };
+        return this.isHolographicStyle(colors)
+            ? { ...style, color: parseInt(holographic.primaryColor.slice(1), 16) }
+            : style;
     },
 
     mentionColors<T>(original: T, colors?: ColorStrings | null) {
