@@ -6,7 +6,7 @@
 
 import { definePluginSettings } from "@api/Settings";
 import definePlugin, { OptionType } from "@utils/types";
-import { UserStore } from "@webpack/common";
+import { AccessibilityStore, GuildMemberStore, UserStore, useStateFromStores } from "@webpack/common";
 
 type ColorStrings = {
     primaryColor?: string | null;
@@ -22,6 +22,12 @@ const holographic = {
 
 const generatedColors = new WeakSet<ColorStrings>();
 const settings = definePluginSettings({
+    gradientUserMentions: {
+        type: OptionType.BOOLEAN,
+        description: "Use role gradients on direct @username mentions, including your own holographic style when enabled.",
+        default: false,
+        restartNeeded: true,
+    },
     holographicSelf: {
         type: OptionType.BOOLEAN,
         description: "Use Discord's holographic style for your own name in chats and member lists, including DMs.",
@@ -67,6 +73,21 @@ export default definePlugin({
                 match: /(\{nick:\i,colorString:\i,colorStrings:(\i),colorRoleName:\i,displayNameStyles:\i\}=\i.{0,650}?)(\i&&\(0,\i\.\i\)\(\i\))(?=,\i=\i&&\i,\i=\i\?\.isPrivate\(\))/,
                 replace: "$1($3||$self.hasLocalStyle($2))",
             },
+        },
+        {
+            find: /children:null==\i\?`<@\$\{\i\}>`:`@\$\{\i\}`/,
+            predicate: () => settings.store.gradientUserMentions,
+            group: true,
+            replacement: [
+                {
+                    match: /(\{id:(\i),name:\i,targetRef:\i,popoutProps:\i,onContextMenu:\i)(\}=\i;return\(0,\i\.jsx\)\(\i\.\i,\{ref:\i,\.\.\.\i,)/,
+                    replace: "$1,guildId$3roleColors:$self.useUserMentionColors(guildId,$2),",
+                },
+                {
+                    match: /(\{id:(\i),guildId:(\i),channelId:\i\}=\i[^;]{0,850}?targetRef:\i,popoutProps:\i,onContextMenu:\i)(\}\),\[)(?=\2,)/,
+                    replace: "$1,guildId:$3$4$3,",
+                },
+            ],
         },
         {
             find: /\?\.colorStrings,\i=\i&&null!=\i&&null!=\i\.primaryColor&&null!=\i\.secondaryColor;function/,
@@ -146,6 +167,18 @@ export default definePlugin({
 
     userColors(colors: ColorStrings | null | undefined, userId: string | undefined) {
         return this.isSelf(userId) ? holographic : colors;
+    },
+
+    useUserMentionColors(guildId: string | undefined, userId: string) {
+        return useStateFromStores([AccessibilityStore, GuildMemberStore, UserStore], () => {
+            if (AccessibilityStore.roleStyle !== "username") return null;
+
+            const colors = this.userColors(
+                guildId ? GuildMemberStore.getMember(guildId, userId)?.colorStrings : undefined,
+                userId,
+            );
+            return colors?.primaryColor && colors.secondaryColor ? colors : null;
+        }, [guildId, userId]);
     },
 
     mentionColors<T>(original: T, colors?: ColorStrings | null) {
