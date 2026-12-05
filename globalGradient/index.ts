@@ -1,0 +1,131 @@
+/*
+ * Vencord, a Discord client mod
+ * Copyright (c) 2026 notjacobwashere
+ * SPDX-License-Identifier: GPL-3.0-or-later
+ */
+
+import { definePluginSettings } from "@api/Settings";
+import definePlugin, { OptionType } from "@utils/types";
+import { UserStore } from "@webpack/common";
+
+type ColorStrings = {
+    primaryColor?: string | null;
+    secondaryColor?: string | null;
+    tertiaryColor?: string | null;
+};
+
+const holographic = {
+    primaryColor: "#a9c9ff",
+    secondaryColor: "#ffbbec",
+    tertiaryColor: "#ffc3a0",
+};
+
+const generatedColors = new WeakSet<ColorStrings>();
+const settings = definePluginSettings({
+    holographicSelf: {
+        type: OptionType.BOOLEAN,
+        description: "Use Discord's holographic style for your own name in chats and member lists, including DMs.",
+        default: false,
+        restartNeeded: true,
+    },
+});
+
+export default definePlugin({
+    name: "GlobalGradient",
+    description: "Shows solid server role colors as native gradients on your client.",
+    authors: [{ name: "notjacobwashere", id: 0n }],
+    settings,
+
+    patches: [
+        {
+            // Enhance the derived display strings as Discord normalizes roles.
+            find: /colorStrings:null!=\i\.colors\?\(0,\i\.\i\)\(\i\.colors\):null/,
+            all: true,
+            replacement: {
+                match: /colorStrings:(null!=(\i)\.colors\?\(0,\i\.\i\)\(\2\.colors\):null)/g,
+                replace: "colorStrings:$self.roleColors($1,$2.color)",
+            },
+        },
+        {
+            // Keep the original feature check for genuine styles and role editing.
+            find: /return \i&&\i\?\i:null\},\i:function\(\i,\i,\i\)\{let \i=\(0,\i\.\i\)\(\i,\i\),\i=null!=\i&&null!=\i\.primaryColor&&null!=\i\.secondaryColor/,
+            replacement: {
+                match: /(let \i=\(0,\i\.\i\)\(\i,\i\),\i=null!=(\i)&&null!=\2\.primaryColor&&null!=\2\.secondaryColor;return )(\i&&\i\?\2:null)/g,
+                replace: "$1$self.visibleColors($3,$2,arguments[1])",
+            },
+        },
+        {
+            find: "Result cannot be null because the message is not null",
+            replacement: {
+                match: /(let\{user:(\i),channel:\i,guild:\i,memberColorRole:.*?;return )([^;]+?displayNameStyles:\i\})(?=\})/,
+                replace: "$1$self.styleAuthor($2?.id,$3)",
+            },
+        },
+        {
+            find: /roleColors:\i\?\{primaryColor:\i\.colors\?\.primary_color,secondaryColor:/,
+            replacement: {
+                match: /roleColors:(\i\?\{primaryColor:(\i)\.colors\?\.primary_color,secondaryColor:\2\.colors\?\.secondary_color,tertiaryColor:\2\.colors\?\.tertiary_color\}:null)/,
+                replace: "roleColors:$self.mentionColors($1,$2.colorStrings)",
+            },
+        },
+        {
+            find: /\i&&null!=(\i)\?\1\.colorStrings:null,\i=\i\.useRef\(null\);function/,
+            replacement: {
+                match: /(\i)=(\i&&null!=(\i)\?\3\.colorStrings:null)(?=,\i=\i\.useRef\(null\);function)/,
+                replace: "$1=$self.visibleColors($2,$3?.colorStrings,void 0)",
+            },
+        },
+    ],
+
+    roleColors(colors: ColorStrings | null, color: number): ColorStrings | null {
+        if (colors?.secondaryColor != null || colors?.tertiaryColor != null
+            || !Number.isInteger(color) || color <= 0 || color > 0xffffff) return colors;
+
+        const red = color >> 16;
+        const green = (color >> 8) & 255;
+        const blue = color & 255;
+        const luminance = 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+        const target = luminance < 145 ? 255 : 0;
+        const shade = (channel: number) => Math.round(channel + (target - channel) * 0.2);
+        const hex = (rgb: number) => "#" + rgb.toString(16).padStart(6, "0");
+
+        const display = {
+            primaryColor: colors?.primaryColor ?? hex(color),
+            secondaryColor: hex((shade(red) << 16) | (shade(green) << 8) | shade(blue)),
+            tertiaryColor: null,
+        };
+
+        generatedColors.add(display);
+        return display;
+    },
+
+    visibleColors(original: ColorStrings | null, colors: ColorStrings | null | undefined, subject: unknown) {
+        // The user hook passes a user ID. Role components pass the role object.
+        if (typeof subject === "string" && this.isSelf(subject)) return holographic;
+        return colors && generatedColors.has(colors) ? colors : original;
+    },
+
+    mentionColors<T>(original: T, colors?: ColorStrings | null) {
+        if (!colors || !generatedColors.has(colors)) return original;
+
+        return {
+            primaryColor: parseInt(colors.primaryColor!.slice(1), 16),
+            secondaryColor: parseInt(colors.secondaryColor!.slice(1), 16),
+            tertiaryColor: null,
+        };
+    },
+
+    isSelf(userId: string | undefined) {
+        try {
+            return settings.store.holographicSelf && userId != null && UserStore.getCurrentUser()?.id === userId;
+        } catch {
+            return false;
+        }
+    },
+
+    styleAuthor<T extends { colorString: string | null; colorStrings: ColorStrings | null; }>(userId: string | undefined, author: T): T {
+        return this.isSelf(userId)
+            ? { ...author, colorString: holographic.primaryColor, colorStrings: holographic }
+            : author;
+    },
+});
