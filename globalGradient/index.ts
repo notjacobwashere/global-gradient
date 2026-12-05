@@ -69,6 +69,34 @@ export default definePlugin({
             },
         },
         {
+            find: /\?\.colorStrings,\i=\i&&null!=\i&&null!=\i\.primaryColor&&null!=\i\.secondaryColor;function/,
+            group: true,
+            replacement: [
+                {
+                    match: /(authorId:(\i)\?\.id,shouldSubscribe:[^}]+\}\),\i\.useCallback\(\i=>\(\i,\i\)=>\{let \i=)(\i\?\.colorStrings)/,
+                    replace: "$1$self.userColors($3,$2?.id)",
+                },
+                {
+                    match: /(,\i=)(\i)&&null!=(\i)(&&null!=\3\.primaryColor&&null!=\3\.secondaryColor;function \i\(\i,\i\)\{if\(!\i\|\|null==\i\|\|null!=\i)(?=\)return)/,
+                    replace: "$1($2||$self.hasLocalStyle($3))&&null!=$3$4||$self.hasLocalStyle($3)",
+                },
+            ],
+        },
+        {
+            find: /colors:\i\?\i\.colorStrings:null,background:!1,tooltip:!1/,
+            replacement: {
+                match: /colors:(\i)\?(\i)\.colorStrings:null(?=,background:!1,tooltip:!1|\}\)\}\)\))/g,
+                replace: "colors:$self.visibleColors($1?$2.colorStrings:null,$2.colorStrings,void 0)",
+            },
+        },
+        {
+            find: /leadingAccessory:\{type:"roleDot",variant:/,
+            replacement: {
+                match: /(\i)&&(?=(\i)\.colorStrings\?\.primaryColor!=null&&\2\.colorStrings\?\.secondaryColor!=null\?\2\.colorStrings:null)/,
+                replace: "($1||$self.hasLocalStyle($2.colorStrings))&&",
+            },
+        },
+        {
             find: /roleColors:\i\?\{primaryColor:\i\.colors\?\.primary_color,secondaryColor:/,
             replacement: {
                 match: /roleColors:(\i\?\{primaryColor:(\i)\.colors\?\.primary_color,secondaryColor:\2\.colors\?\.secondary_color,tertiaryColor:\2\.colors\?\.tertiary_color\}:null)/,
@@ -114,6 +142,10 @@ export default definePlugin({
 
     hasLocalStyle(colors: ColorStrings | null | undefined): colors is ColorStrings {
         return colors != null && (colors === holographic || generatedColors.has(colors));
+    },
+
+    userColors(colors: ColorStrings | null | undefined, userId: string | undefined) {
+        return this.isSelf(userId) ? holographic : colors;
     },
 
     mentionColors<T>(original: T, colors?: ColorStrings | null) {
