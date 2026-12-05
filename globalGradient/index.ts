@@ -83,6 +83,21 @@ export default definePlugin({
             },
         },
         {
+            find: ".USER_MENTION)",
+            predicate: () => settings.store.gradientUserMentions,
+            group: true,
+            replacement: [
+                {
+                    match: /(userId:(\i),channelId:\i,parsedUserId:\i.{0,650}?,(\i)=null!=\i\?\i\.getGuildId\(\):null,)/,
+                    replace: "$1globalGradientMentionColors=$self.useUserMentionColors($3,$2),",
+                },
+                {
+                    match: /(\{ref:\i,className:\i,onContextMenu:\i,\.\.\.\i,)(?=children:)/,
+                    replace: "$1roleColors:globalGradientMentionColors,",
+                },
+            ],
+        },
+        {
             find: /children:null==\i\?`<@\$\{\i\}>`:`@\$\{\i\}`/,
             predicate: () => settings.store.gradientUserMentions,
             group: true,
@@ -181,7 +196,7 @@ export default definePlugin({
         return this.isSelf(userId) ? holographic : colors;
     },
 
-    useUserMentionColors(guildId: string | undefined, userId: string) {
+    useUserMentionColors(guildId: string | null | undefined, userId: string) {
         return useStateFromStores([AccessibilityStore, GuildMemberStore, UserStore], () => {
             if (AccessibilityStore.roleStyle !== "username") return null;
 
@@ -217,3 +232,4 @@ export default definePlugin({
             : author;
     },
 });
+
