@@ -12,6 +12,7 @@ Section
   File "Install.ps1"
   SetOutPath "$PLUGINSDIR\globalGradient"
   File "..\globalGradient\index.ts"
+  File "..\globalGradient\styles.css"
   nsExec::ExecToLog '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoLogo -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\Install.ps1" -Checkout "$INSTDIR" -PluginFiles "$PLUGINSDIR\globalGradient"'
   Pop $0
   StrCmp $0 "0" done
@@ -21,4 +22,5 @@ Section
 done:
   SetErrorLevel 0
 SectionEnd
+
 

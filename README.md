@@ -4,7 +4,7 @@ GlobalGradient gives solid Discord role colors a native two-color gradient on yo
 
 Enable **Holographic Self** in the plugin settings to use Discord’s holographic palette for your own name in chat, replies, DMs, and member lists. Restart Discord after changing the setting. All effects are local.
 
-**Gradient User Mentions** is off by default. Enable it to apply the same role palette to direct @username mentions wherever Discord displays role colors in names. With Holographic Self also enabled, mentions of you use the holographic palette in servers and DMs. Restart Discord after changing either option.
+**Gradient User Mentions** is off by default. Enable it to apply the same role palette to direct @username mentions wherever Discord displays role colors in names. With Holographic Self also enabled, mentions of you use the holographic palette in servers and DMs. Restart Discord after changing either option. **Glowing Self Mentions** is off by default and adds a soft halo around direct mentions of the signed-in account when both options are enabled.
 
 ## Windows installer
 
@@ -21,4 +21,5 @@ Setup compares the existing user-plugin sources and backs up the renderer before
 Copy `globalGradient` into `src/userplugins` and follow the [Vencord custom plugin guide](https://docs.vencord.dev/installing/custom-plugins/). Discord can change the internal rendering code that the plugin patches. The initial release was checked against Discord Canary 1.0.1390 and Vencord d07030c.
 
 Author: **notjacobwashere**. GPL-3.0-or-later.
+
 

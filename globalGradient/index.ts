@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: GPL-3.0-or-later
  */
 
+import "./styles.css";
+
 import { definePluginSettings } from "@api/Settings";
 import definePlugin, { OptionType } from "@utils/types";
 import { DisplayNameStyles } from "@vencord/discord-types";
@@ -32,6 +34,11 @@ const settings = definePluginSettings({
         description: "Use role gradients on direct @username mentions, including your own holographic style when enabled.",
         default: false,
         restartNeeded: true,
+    },
+    glowingSelfMentions: {
+        type: OptionType.BOOLEAN,
+        description: "Add a holographic halo around direct mentions of your account when Gradient User Mentions and Holographic Self are enabled.",
+        default: false,
     },
     holographicSelf: {
         type: OptionType.BOOLEAN,
@@ -202,6 +209,7 @@ export default definePlugin({
     },
 
     useUserMentionStyle(guildId: string | null | undefined, userId: string, className?: string) {
+        const { glowingSelfMentions } = settings.use(["glowingSelfMentions"]);
         const member = useStateFromStores([GuildMemberStore], () => guildId ? GuildMemberStore.getMember(guildId, userId) : undefined, [guildId, userId]);
         const user = useStateFromStores([UserStore], () => UserStore.getUser(userId), [userId]);
         const roleStyle = useStateFromStores([AccessibilityStore], () => AccessibilityStore.roleStyle);
@@ -209,11 +217,12 @@ export default definePlugin({
         const colors = this.userColors(member?.colorStrings, userId);
         if (roleStyle !== "username" || !colors?.primaryColor || !colors.secondaryColor) return undefined;
 
+        const glow = glowingSelfMentions && this.isHolographicStyle(colors);
         const style = {
             roleColors: colors,
-            className: [className, font].filter(Boolean).join(" "),
+            className: [className, font, glow && "vc-global-gradient-self-mention-glow"].filter(Boolean).join(" "),
         };
-        return this.isHolographicStyle(colors)
+        return glow
             ? { ...style, color: parseInt(holographic.primaryColor.slice(1), 16) }
             : style;
     },

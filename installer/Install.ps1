@@ -1,4 +1,4 @@
-﻿param(
+param(
     [Parameter(Mandatory=$true)][string]$Checkout,
     [Parameter(Mandatory=$true)][string]$PluginFiles
 )
@@ -46,7 +46,7 @@ Assert-DiscordClosed
 $userplugins = Join-Path $Checkout 'src/userplugins'
 $destination = Join-Path $userplugins 'globalGradient'
 $added = !(Test-Path -LiteralPath $destination)
-$names = @('index.ts')
+$names = @('index.ts','styles.css')
 if (!$added) {
     foreach ($name in $names) {
         if ((Get-FileHash -LiteralPath (Join-Path $PluginFiles $name)).Hash -ne
@@ -115,3 +115,4 @@ try {
     }
     throw
 }
+
