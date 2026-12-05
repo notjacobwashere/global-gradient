@@ -70,8 +70,8 @@ export default definePlugin({
         {
             find: "data-username-has-gradient",
             replacement: {
-                match: /(\{nick:\i,colorString:\i,colorStrings:(\i),colorRoleName:\i,displayNameStyles:\i\}=\i.{0,650}?)(\i&&\(0,\i\.\i\)\(\i\))(?=,\i=\i&&\i,\i=\i\?\.isPrivate\(\))/,
-                replace: "$1($3||$self.hasLocalStyle($2))",
+                match: /(\{nick:\i,colorString:\i,colorStrings:(\i),colorRoleName:\i,displayNameStyles:(\i)\}=\i.{0,650}?)(\i&&\(0,\i\.\i\)\(\i\))(,(\i)=\i&&\i,\i=\i\?\.isPrivate\(\)&&null!=\3)/,
+                replace: "$1($4||$self.hasLocalStyle($2))$5&&!($6&&$self.isHolographicStyle($2))",
             },
         },
         {
@@ -173,6 +173,10 @@ export default definePlugin({
         return colors != null && (colors === holographic || generatedColors.has(colors));
     },
 
+    isHolographicStyle(colors: ColorStrings | null | undefined) {
+        return colors === holographic;
+    },
+
     userColors(colors: ColorStrings | null | undefined, userId: string | undefined) {
         return this.isSelf(userId) ? holographic : colors;
     },
@@ -209,7 +213,7 @@ export default definePlugin({
 
     styleAuthor<T extends { colorString: string | null; colorStrings: ColorStrings | null; }>(userId: string | undefined, author: T): T {
         return this.isSelf(userId)
-            ? { ...author, colorString: holographic.primaryColor, colorStrings: holographic, displayNameStyles: null }
+            ? { ...author, colorString: holographic.primaryColor, colorStrings: holographic }
             : author;
     },
 });
