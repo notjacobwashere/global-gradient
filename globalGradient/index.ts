@@ -75,6 +75,14 @@ export default definePlugin({
             },
         },
         {
+            find: 'location:"BaseMessage"',
+            replacement: {
+                // Discord's gradient layout lets the blurred halo extend past the message header.
+                match: /(\i=)(\(0,\i\.\i\)\((\i)\?\.guildId,\i\)&&\(0,\i\.\i\)\(\3\))(?=,\[\i,\i\]=\i\.useState\(!1\))/,
+                replace: "$1($2||$self.hasLocalStyle($3?.colorStrings))",
+            },
+        },
+        {
             find: /children:null==\i\?`<@\$\{\i\}>`:`@\$\{\i\}`/,
             predicate: () => settings.store.gradientUserMentions,
             group: true,
