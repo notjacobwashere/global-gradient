@@ -1,4 +1,14 @@
 .vc-global-gradient-self-mention-glow {
     background: none !important;
+    overflow: visible;
+}
+
+.vc-global-gradient-self-mention-glow > [class*="usernameGradient_"] {
     filter: drop-shadow(0 0 3px rgb(194 179 255 / 70%));
+}
+
+/* Discord clips message content to contain tall glyphs. Leave the same room it gives reply gradients. */
+[class*="zalgo_"] [class*="messageContent_"]:has(.vc-global-gradient-self-mention-glow) {
+    overflow: clip;
+    overflow-clip-margin: 8px;
 }
