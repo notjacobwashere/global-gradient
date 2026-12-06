@@ -218,13 +218,10 @@ export default definePlugin({
         if (roleStyle !== "username" || !colors?.primaryColor || !colors.secondaryColor) return undefined;
 
         const glow = glowingSelfMentions && this.isHolographicStyle(colors);
-        const style = {
+        return {
             roleColors: colors,
             className: [className, font, glow && "vc-global-gradient-self-mention-glow"].filter(Boolean).join(" "),
         };
-        return glow
-            ? { ...style, color: parseInt(holographic.primaryColor.slice(1), 16) }
-            : style;
     },
 
     mentionColors<T>(original: T, colors?: ColorStrings | null) {

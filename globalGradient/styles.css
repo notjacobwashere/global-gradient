@@ -1,5 +1,4 @@
 .vc-global-gradient-self-mention-glow {
-    box-shadow: 0 0 6px rgb(169 201 255 / 42%), 0 0 10px rgb(255 187 236 / 28%);
-    -webkit-box-decoration-break: clone;
-    box-decoration-break: clone;
+    background: none !important;
+    filter: drop-shadow(0 0 3px rgb(194 179 255 / 70%));
 }
