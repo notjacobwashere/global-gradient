@@ -24,7 +24,6 @@ const holographic = {
     tertiaryColor: "#ffc3a0",
 };
 
-const generatedColors = new WeakSet<ColorStrings>();
 const useDisplayNameFont = findByCodeLazy<(props: { displayNameStyles?: DisplayNameStyles | null; }) => string>(
     'location:"useDisplayNameStylesFont"',
 );
@@ -65,7 +64,7 @@ export default definePlugin({
             },
         },
         {
-            // Keep the original feature check for genuine styles and role editing.
+            // Restore saved gradients in display components after a server loses Role Styles.
             find: /return \i&&\i\?\i:null\},\i:function\(\i,\i,\i\)\{let \i=\(0,\i\.\i\)\(\i,\i\),\i=null!=\i&&null!=\i\.primaryColor&&null!=\i\.secondaryColor/,
             replacement: {
                 match: /(let \i=\(0,\i\.\i\)\(\i,\i\),\i=null!=(\i)&&null!=\2\.primaryColor&&null!=\2\.secondaryColor;return )(\i&&\i\?\2:null)/g,
@@ -83,7 +82,7 @@ export default definePlugin({
             find: "data-username-has-gradient",
             replacement: {
                 match: /(\{nick:\i,colorString:\i,colorStrings:(\i),colorRoleName:\i,displayNameStyles:(\i)\}=\i.{0,650}?)(\i&&\(0,\i\.\i\)\(\i\))(,(\i)=\i&&\i,\i=\i\?\.isPrivate\(\)&&null!=\3)/,
-                replace: "$1($4||$self.hasLocalStyle($2))$5&&!($6&&$self.isHolographicStyle($2))",
+                replace: "$1($4||$self.hasGradientStyle($2))$5&&!($6&&$self.isHolographicStyle($2))",
             },
         },
         {
@@ -91,7 +90,7 @@ export default definePlugin({
             replacement: {
                 // Discord's gradient layout lets the blurred halo extend past the message header.
                 match: /(\i=)(\(0,\i\.\i\)\((\i)\?\.guildId,\i\)&&\(0,\i\.\i\)\(\3\))(?=,\[\i,\i\]=\i\.useState\(!1\))/,
-                replace: "$1($2||$self.hasLocalStyle($3?.colorStrings))",
+                replace: "$1($2||$self.hasGradientStyle($3?.colorStrings))",
             },
         },
         {
@@ -134,7 +133,7 @@ export default definePlugin({
                 },
                 {
                     match: /(,\i=)(\i)&&null!=(\i)(&&null!=\3\.primaryColor&&null!=\3\.secondaryColor;function \i\(\i,\i\)\{if\(!\i\|\|null==\i\|\|null!=\i)(?=\)return)/,
-                    replace: "$1($2||$self.hasLocalStyle($3))&&null!=$3$4||$self.hasLocalStyle($3)",
+                    replace: "$1($2||$self.hasGradientStyle($3))&&null!=$3$4||$self.hasGradientStyle($3)",
                 },
             ],
         },
@@ -149,7 +148,7 @@ export default definePlugin({
             find: /leadingAccessory:\{type:"roleDot",variant:/,
             replacement: {
                 match: /(\i)&&(?=(\i)\.colorStrings\?\.primaryColor!=null&&\2\.colorStrings\?\.secondaryColor!=null\?\2\.colorStrings:null)/,
-                replace: "($1||$self.hasLocalStyle($2.colorStrings))&&",
+                replace: "($1||$self.hasGradientStyle($2.colorStrings))&&",
             },
         },
         {
@@ -180,24 +179,21 @@ export default definePlugin({
         const shade = (channel: number) => Math.round(channel + (target - channel) * 0.2);
         const hex = (rgb: number) => "#" + rgb.toString(16).padStart(6, "0");
 
-        const display = {
+        return {
             primaryColor: colors?.primaryColor ?? hex(color),
             secondaryColor: hex((shade(red) << 16) | (shade(green) << 8) | shade(blue)),
             tertiaryColor: null,
         };
-
-        generatedColors.add(display);
-        return display;
     },
 
     visibleColors(original: ColorStrings | null, colors: ColorStrings | null | undefined, subject: unknown) {
         // The user hook passes a user ID. Role components pass the role object.
         if (typeof subject === "string" && this.isSelf(subject)) return holographic;
-        return this.hasLocalStyle(colors) ? colors : original;
+        return this.hasGradientStyle(colors) ? colors : original;
     },
 
-    hasLocalStyle(colors: ColorStrings | null | undefined): colors is ColorStrings {
-        return colors != null && (colors === holographic || generatedColors.has(colors));
+    hasGradientStyle(colors: ColorStrings | null | undefined): colors is ColorStrings & { primaryColor: string; secondaryColor: string; } {
+        return colors?.primaryColor != null && colors.secondaryColor != null;
     },
 
     isHolographicStyle(colors: ColorStrings | null | undefined) {
@@ -224,13 +220,13 @@ export default definePlugin({
         };
     },
 
-    mentionColors<T>(original: T, colors?: ColorStrings | null) {
-        if (!colors || !generatedColors.has(colors)) return original;
+    mentionColors(original: { primaryColor?: number; secondaryColor?: number | null; tertiaryColor?: number | null; } | null, colors?: ColorStrings | null) {
+        if (original?.secondaryColor != null || !this.hasGradientStyle(colors)) return original;
 
         return {
-            primaryColor: parseInt(colors.primaryColor!.slice(1), 16),
-            secondaryColor: parseInt(colors.secondaryColor!.slice(1), 16),
-            tertiaryColor: null,
+            primaryColor: parseInt(colors.primaryColor.slice(1), 16),
+            secondaryColor: parseInt(colors.secondaryColor.slice(1), 16),
+            tertiaryColor: colors.tertiaryColor == null ? null : parseInt(colors.tertiaryColor.slice(1), 16),
         };
     },
 
@@ -248,4 +244,5 @@ export default definePlugin({
             : author;
     },
 });
+
 
