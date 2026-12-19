@@ -1,3 +1,11 @@
+.vc-global-gradient-emoji,
+[class*="usernameGradient_"]:not([class*="usernameGlow_"]) [class*="emoji_"] {
+    /* Keep emoji glyphs out of the parent's text-clipped gradient. */
+    display: inline-block;
+    -webkit-text-fill-color: initial !important;
+    background: none !important;
+}
+
 .vc-global-gradient-self-mention-glow {
     background: none !important;
     overflow: visible;

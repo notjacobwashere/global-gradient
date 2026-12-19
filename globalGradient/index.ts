@@ -94,6 +94,22 @@ export default definePlugin({
             },
         },
         {
+            // Direct mentions normally render raw text inside their gradient span.
+            // Reuse Discord's emoji segmentation, just as message author names do.
+            find: /roleColors:\i,iconType:\i,onMouseEnter:\i,onMouseLeave:/,
+            group: true,
+            replacement: [
+                {
+                    match: /(\{ref:\i,children:(\i),className:\i,color:\i,roleColors:\i,iconType:\i,onMouseEnter:\i,onMouseLeave:\i,\.\.\.\i\}=\i,)/,
+                    replace: "$1globalGradientEmojiText=(0,$self.useEmojiText)(typeof $2===\"string\"?$2:null,\"vc-global-gradient-emoji\"),",
+                },
+                {
+                    match: /(:null!=\i\?\(0,\i\.jsx\)\("span",\{style:\{\.\.\.\i\},className:\i,children:)(\i)(?=\}\):\2)/,
+                    replace: "$1globalGradientEmojiText??$2",
+                },
+            ],
+        },
+        {
             find: ".USER_MENTION)",
             predicate: () => settings.store.gradientUserMentions,
             group: true,
@@ -199,6 +215,10 @@ export default definePlugin({
     isHolographicStyle(colors: ColorStrings | null | undefined) {
         return colors === holographic;
     },
+
+    useEmojiText: findByCodeLazy<(text: string | null, className: string) => unknown>(
+        '`emoji${',
+    ),
 
     userColors(colors: ColorStrings | null | undefined, userId: string | undefined) {
         return this.isSelf(userId) ? holographic : colors;
