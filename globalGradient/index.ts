@@ -10,7 +10,8 @@ import { definePluginSettings } from "@api/Settings";
 import definePlugin, { OptionType } from "@utils/types";
 import { DisplayNameStyles } from "@vencord/discord-types";
 import { findByCodeLazy } from "@webpack";
-import { AccessibilityStore, GuildMemberStore, UserStore, useStateFromStores } from "@webpack/common";
+import { AccessibilityStore, GuildMemberStore, React, UserStore, useStateFromStores } from "@webpack/common";
+import type { ReactElement, ReactNode } from "react";
 
 type ColorStrings = {
     primaryColor?: string | null;
@@ -27,6 +28,32 @@ const holographic = {
 const useDisplayNameFont = findByCodeLazy<(props: { displayNameStyles?: DisplayNameStyles | null; }) => string>(
     'location:"useDisplayNameStylesFont"',
 );
+const useEmojiText = findByCodeLazy<(text: string | null, className: string) => ReactNode>(
+    '`emoji${',
+);
+
+function EmojiText({ text }: { text: string; }) {
+    return React.createElement(React.Fragment, null, useEmojiText(text, "vc-global-gradient-emoji"));
+}
+
+function preserveEmojiChildren(node: ReactNode): ReactNode {
+    if (typeof node === "string") return React.createElement(EmojiText, { text: node });
+    if (Array.isArray(node)) return React.Children.map(node, preserveEmojiChildren);
+    if (React.isValidElement<{ children?: ReactNode; }>(node) && node.props.children != null) {
+        return React.cloneElement(node, {}, preserveEmojiChildren(node.props.children));
+    }
+    return node;
+}
+
+// ShowMeYourName provides an ErrorBoundary around a function that renders plain
+// strings. Preserve its own formatting and segment the strings after rendering.
+function EmojiCompatibleName({ render, props }: { render: (props: unknown) => ReactNode; props: unknown; }) {
+    return React.createElement(React.Fragment, null, preserveEmojiChildren(render(props)));
+}
+
+type NameRenderer = (props: unknown) => ReactElement<{ children?: ReactNode; }>;
+let restoreNameRenderer: (() => void) | undefined;
+
 const settings = definePluginSettings({
     gradientUserMentions: {
         type: OptionType.BOOLEAN,
@@ -52,6 +79,33 @@ export default definePlugin({
     description: "Shows solid server role colors as native gradients on your client.",
     authors: [{ name: "notjacobwashere", id: 0n }],
     settings,
+
+    start() {
+        const namePlugin = Vencord.Plugins.plugins.ShowMeYourName as unknown as { renderUsername?: NameRenderer; } | undefined;
+        const original = namePlugin?.renderUsername;
+        if (!namePlugin || !original) return;
+
+        const renderUsername: NameRenderer = props => {
+            const boundary = original.call(namePlugin, props);
+            const child = boundary?.props.children;
+            if (!React.isValidElement(child) || typeof child.type !== "function") return boundary;
+
+            return React.cloneElement(boundary, {}, React.createElement(EmojiCompatibleName, {
+                render: child.type as (props: unknown) => ReactNode,
+                props: child.props,
+            }));
+        };
+
+        namePlugin.renderUsername = renderUsername;
+        restoreNameRenderer = () => {
+            if (namePlugin.renderUsername === renderUsername) namePlugin.renderUsername = original;
+        };
+    },
+
+    stop() {
+        restoreNameRenderer?.();
+        restoreNameRenderer = undefined;
+    },
 
     patches: [
         {
@@ -216,9 +270,7 @@ export default definePlugin({
         return colors === holographic;
     },
 
-    useEmojiText: findByCodeLazy<(text: string | null, className: string) => unknown>(
-        '`emoji${',
-    ),
+    useEmojiText,
 
     userColors(colors: ColorStrings | null | undefined, userId: string | undefined) {
         return this.isSelf(userId) ? holographic : colors;
